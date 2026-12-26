@@ -234,7 +234,7 @@ parameter CONF_STR = {
 	"P4,Link Cable (SNAC);",
 	"P4-;",
 	"P4O[93],Cable Type,Crossed-Over,Straight Through;",
-	"P4O[95:94],Link Cable,Off,Type A,Type B,Custom;",
+	"P4O[96:94],Link Cable,Off,Type A,Type B,Custom,MiSTer;",
 	"-;",
 	
 	"P1,Video & Audio;",
@@ -711,7 +711,7 @@ defparam savestate_ui.INFO_TIMEOUT_BITS = 25;
 
 wire PadPortDS1      = (status[48:45] == 4'b0000);
 wire snacSelected1   = (status[48:45] == 4'b1010) && ~multitap;
-wire PadPortEnable1  = (status[48:45] != 4'b0001) && ~((status[48:45] == 4'b1010) && (status[95:94] != 2'b00));
+wire PadPortEnable1  = (status[48:45] != 4'b0001) && ~((status[48:45] == 4'b1010) && (status[96:94] != 3'b000));
 wire PadPortDigital1 = (status[48:45] == 4'b0010) || (status[52:49] == 4'b1100);
 wire PadPortAnalog1  = (status[48:45] == 4'b0011) || (status[48:45] == 4'b0111);
 wire PadPortGunCon1  = (status[48:45] == 4'b0100);
@@ -719,13 +719,13 @@ wire PadPortNeGcon1  = (status[48:45] == 4'b0101) || (status[48:45] == 4'b0110);
 wire PadPortWheel1   = (status[48:45] == 4'b0110) || (status[48:45] == 4'b0111);
 wire PadPortMouse1   = (status[48:45] == 4'b1000);
 wire PadPortJustif1  = (status[48:45] == 4'b1001);
-wire snacPort1       = snacSelected1 && (status[95:94] == 2'b00);
+wire snacPort1       = snacSelected1 && (status[96:94] == 3'b000);
 wire PadPortStick1   = (status[48:45] == 4'b1011);
 wire PadPortPopn1    = (status[48:45] == 4'b1100);
 
 wire PadPortDS2      = (status[52:49] == 4'b0000);
 wire snacSelected2   = (status[52:49] == 4'b1010) && ~multitap;
-wire PadPortEnable2  = (status[52:49] != 4'b0001) && ~multitap && ~((status[52:49] == 4'b1010) && (status[95:94] != 2'b00));
+wire PadPortEnable2  = (status[52:49] != 4'b0001) && ~multitap && ~((status[52:49] == 4'b1010) && (status[96:94] != 3'b000));
 wire PadPortDigital2 = (status[52:49] == 4'b0010) || (status[52:49] == 4'b1100);
 wire PadPortAnalog2  = (status[52:49] == 4'b0011) || (status[52:49] == 4'b0111);
 wire PadPortGunCon2  = (status[52:49] == 4'b0100);
@@ -733,34 +733,37 @@ wire PadPortNeGcon2  = (status[52:49] == 4'b0101) || (status[52:49] == 4'b0110);
 wire PadPortWheel2   = (status[52:49] == 4'b0110) || (status[52:49] == 4'b0111);
 wire PadPortMouse2   = (status[52:49] == 4'b1000);
 wire PadPortJustif2  = (status[52:49] == 4'b1001);
-wire snacPort2       = snacSelected2 && (status[95:94] == 2'b00);
+wire snacPort2       = snacSelected2 && (status[96:94] == 3'b000);
 wire PadPortStick2   = (status[52:49] == 4'b1011);
 wire PadPortPopn2    = (status[52:49] == 4'b1100);
 
 // link cable over SNAC (USB3 user port).
 // Cable Type: 0=Crossed-Over, 1=Straight Through.
-// Link Cable: 0=Off, 1=Type A, 2=Type B, 3=Custom.
-// Custom ignores Cable Type and uses the same logical pinout on both MiSTers;
+// Link Cable: 0=Off, 1=Type A, 2=Type B, 3=Custom, 4=Custom 2.
+// Custom and Custom 2 ignore Cable Type and use the same logical pinout on both MiSTers;
 // the dedicated cable itself crosses TX/RX, DTR/DSR and RTS/CTS.
 wire       linkCableType = status[93];
-wire [1:0] linkCableMode = status[95:94];
-wire       linkCableEn   = (linkCableMode != 2'b00);
-wire       linkCustom    = (linkCableMode == 2'b11);
-wire       linkTypeA     = (linkCableMode == 2'b01);
-wire       linkTypeB     = (linkCableMode == 2'b10);
-wire [2:0] linkCableConfig = {linkCableMode, linkCableType};
+wire [2:0] linkCableMode = status[96:94];
+wire       linkCableEn   = (linkCableMode != 3'd0);
+wire       linkCustom    = (linkCableMode == 3'd3);
+wire       linkCustom2   = (linkCableMode == 3'd4);
+wire       linkTypeA     = (linkCableMode == 3'd1);
+wire       linkTypeB     = (linkCableMode == 3'd2);
+wire [3:0] linkCableConfig = {linkCableMode, linkCableType};
 
 // USER port drive mode for link cable.
 // Type A and Custom: TXD=0, DTR=1, RTS=2.
 // Crossed-Over Type B: TXD=3, DTR=6, RTS=2.
 // Straight Through Type B: TXD=3, DTR=4, RTS=5.
+// Custom 2: TXD=1, DTR=5, RTS=6.
 wire [6:0] linkUserOE = (!linkCableEn)             ? 7'b0000000 :
                         (linkCustom || linkTypeA)   ? 7'b0000111 :
+                        linkCustom2                 ? 7'b1100010 :
                         (!linkCableType && linkTypeB) ? 7'b1001100 :
                         ( linkCableType && linkTypeB) ? 7'b0111000 :
                                                         7'b0000000;
 
-reg  [2:0] linkCableConfigPrev = 3'b000;
+reg  [3:0] linkCableConfigPrev = 4'b0000;
 reg  [3:0] linkDriveGuard    = 4'd0;
 reg  [3:0] linkMismatchCnt   = 4'd0;
 reg [15:0] linkRetryCnt      = 16'd0;
@@ -1811,6 +1814,15 @@ begin
 			sio_rxd_in  <= USER_IN[3];
 			sio_dsr_in  <= USER_IN[4];
 			sio_cts_in  <= USER_IN[5];
+		end
+		else if (linkCustom2) begin
+			// Both ends of Custom 2.
+			USER_OUT[1] <= sio_txd;
+			USER_OUT[5] <= sio_dtr;
+			USER_OUT[6] <= sio_rts;
+			sio_rxd_in  <= USER_IN[2];
+			sio_dsr_in  <= USER_IN[3];
+			sio_cts_in  <= USER_IN[4];
 		end
 		else if (!linkCableType && linkTypeB) begin
 			// Crossed-Over Type B.

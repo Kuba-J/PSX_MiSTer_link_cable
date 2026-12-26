@@ -77,6 +77,7 @@ Link Cable:
     Off – Link Cable disabled.
     Type A / Type B – use Type A on one MiSTer and Type B on the other.
     Custom – for a dedicated cable wired specifically for the PS1 Link Cable signals.
+    MiSTer – dedicated cable that supports multiple MiSTer cores.
 
 When Custom is selected, the Cable Type setting and the Type A / Type B distinction are ignored.
 Set both MiSTers to Custom.
